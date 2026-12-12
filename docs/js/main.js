@@ -72,9 +72,9 @@ const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 makeVScene(viewMap['120cells/V'].target);
 makeFScene(viewMap['120cells/F'].target);
 
-makeNewScene([3, 3], ['x', 'o', 'o'], false, viewMap['CRPs/3,3'].target);
-makeNewScene([4, 3], ['x', 'o', 'o'], false, viewMap['CRPs/4,3'].target);
-makeNewScene([5, 3], ['x', 'o', 'o'], false, viewMap['CRPs/5,3'].target);
+makeNewScene([3, 3], ['x', 'o', 'x'], viewMap['CRPs/3,3'].target);
+makeNewScene([4, 3], ['o', 'x', 'x'], viewMap['CRPs/4,3'].target);
+makeNewScene([5, 3], ['x', 'o', 'o'], viewMap['CRPs/5,3'].target);
 
 // 初始化录制 与 相机自动旋转 (录制只针对 C 视图)
 // const C = viewMap['120cells/C'];

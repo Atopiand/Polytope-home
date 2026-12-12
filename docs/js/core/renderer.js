@@ -7,8 +7,7 @@ import * as THREE from 'three';
 
 import { WHITE, lightenColor } from '../data/constants.js';
 import { affined } from '../math/transform.js';
-import { getBasicVec } from '../math/polytope/geometry.js';
-import { buildPoset, cleanPoset } from '../math/polytope/symmetry.js';
+import { buildWirePoset } from '../math/polytope/symmetry.js';
 
 const DEG = 180 / Math.PI;
 const RED = '\x1b[31m';
@@ -213,11 +212,10 @@ function makeShapeTransformed(source, scalar, rotator, translator, opts = {}, ta
  * 实践理念: 面向 经典正多胞形 (Classical Regular Polytopes, CRPs) 的 通用化建模方法论 (Methodology)
  * 按 CRPs 方法论 生成图形渲染 (目前仅适用于 n === 3 维)
  */
-function makeShapeInCRPs(schlafli, rings, isTiling = false, opts, target) {
-  const builder = buildPoset(schlafli)
-  const basicVec = getBasicVec(schlafli, rings);
-  const poset = builder(basicVec);
-  return make3DShapeFromPoset(cleanPoset(poset, isTiling), opts, target);
+function makeShapeInCRPs(schlafli, rings, opts, target) {
+  const wirePoset = buildWirePoset(schlafli, rings);
+  console.log(wirePoset)
+  return make3DShapeFromPoset(wirePoset, opts, target);
 }
 
 /**
@@ -265,8 +263,7 @@ function clearSpawned(target) {
 
 export {
   makeShapeTransformed,
-  makeShapeInCRPs,
-  cleanPoset
+  makeShapeInCRPs
 };
 
 export { deletes };

@@ -36,7 +36,16 @@ class VectorX {
 
   length() {
     let sum = 0;
-    for (let i = 0; i < this.n; i++) sum += this.elements[i] * this.elements[i];
+    for (let i = 0; i < this.n; i++) sum += this.elements[i] ** 2;
+    return Math.sqrt(sum);
+  }
+
+  distance(vec) {
+    if (!vec.isVectorX || this.n !== vec.n) {
+      throw new Error(`${RED}VectorX.distance: 维度不匹配或非 VectorX${RESET}`);
+    }
+    let sum = 0;
+    for (let i = 0; i < this.n; i++) sum += (this.elements[i] - vec.elements[i]) ** 2;
     return Math.sqrt(sum);
   }
 

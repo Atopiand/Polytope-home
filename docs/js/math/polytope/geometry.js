@@ -95,7 +95,7 @@ function getAxisCosine(schlafli, i = -1, j) {
     for (let i = 0; i < n; i++) {
       res.push(getAxisCosine(schlafli, i, i + 1));
     }
-    return res; 
+    return res;
   }
   if (i < 0 || i > n || j < 0 || j > n) {
     throw new Error(`getAxisCosine: i、j 范围须在 0 ~ ${n} 内, 实际 i = ${i}, j = ${j}`);
@@ -122,7 +122,7 @@ function getAxisCosine(schlafli, i = -1, j) {
 /**
  * 计算 N 维 仿射坐标 (Affine Axes) 基向量
  * @param {number[]} schlafli 施莱夫利符号
- * @returns {VectorX[]} - N 条基向量 (未归一化)
+ * @returns {MatrixX} - N 条基向量 (未归一化) 包装成 矩阵
  * 
  * 仿射 (Affine) 坐标值 (Coordinate Value):
  * e.g. N = 4: \
@@ -135,32 +135,35 @@ function getAxisCosine(schlafli, i = -1, j) {
  * F = (1, f, 0, 0) \
  * C = (1, 0, 0, 0)
  */
-function getAxes(schlafli, i = -2) {
+function getAxes(schlafli, i = -1) {
   const n = schlafli.length;
 
-  if (i === -2) return getAxes(schlafli, 0); // 基向量 数组
-  if (i === -1) return new MatrixX(n + 1).set(...getAxes(schlafli, 0)); // 基向量 包装成矩阵
+  if (i === -1) return new MatrixX(n + 1).set(...getAxes(schlafli, 0).vecs);
   if (i < 0 || i > n) {
     throw new Error(`getAxes: i 范围须在 0 ~ ${n} 内, 实际 i = ${i}`);
   }
-  if (n === 0) return [new VectorX(1).set(1)];
   if (i === n) {
     const vec = new VectorX(n + 1);
     vec.elements[0] = 1;
-    return [vec];
+    return { vecs: [vec], lastValue: 1 };
   }
-  if (n === 1 && schlafli[0] === 2) {
-    return [new VectorX(2).set(0, 1), ...getAxes([2], 1)];
+
+  const cosine = getAxisCosine(schlafli, i, i + 1);
+  const { vecs: preVecs, lastValue: preValue } = getAxes(schlafli, i + 1);
+
+  if (clamp(cosine) === 0) {
+    const vec = new VectorX(n + 1);
+    vec.elements[n - i] = 1;
+    return { vecs: [vec, ...preVecs], lastValue: 1 };
   }
-  const pre = getAxes(schlafli, i + 1);
 
-  const topCosine = getAxisCosine(schlafli, i, i + 1);
-  const topSine = Math.sqrt(clamp(1 - topCosine ** 2));
-  const baseCosine = getAxisCosine(schlafli, i, n);
+  const sine = Math.sqrt(clamp(1 - cosine ** 2));
+  const vec = preVecs[0].clone();
+  
+  const value = clamp(preValue * sine / cosine);
+  vec.elements[n - i] = value;
 
-  const vec = pre[0].clone();
-  vec.elements[n - i] = clamp(topSine / baseCosine);
-  return [vec, ...pre];
+  return { vecs: [vec, ...preVecs], lastValue: preValue / cosine };
 }
 
 /**
@@ -217,9 +220,6 @@ function getBasicVec(schlafli, rings) {
 }
 
 export {
-  getAxisCosine,
-  getAxes,
-  getNormalVecs,
   getReflectionMatrices,
   getBasicVec
 };

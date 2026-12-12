@@ -12,35 +12,34 @@ import {
 } from '../js/data/constants.js';
 
 import {
-  clamp,
-  getAxisCosine,
-  getAxes,
-  getNormalVecs,
-  getNormalMatrices,
-  getBasicVec
-} from '../js/math/polytope/geometry.js';
-
-import {
-  makeSymmetryGroupList,
-  buildPosetList,
-  buildPoset,
+  buildWirePoset
 } from '../js/math/polytope/symmetry.js';
 
 import {
-  makeShapeInCRPs,
-  cleanPoset
+  makeShapeInCRPs
 } from '../js/core/renderer.js';
 
-import {
-  VectorX
-} from '../js/math/linear/vectorX.js';
-
-import {
-  MatrixX
-} from '../js/math/linear/matrixX.js';
-
 const schlafli = [4, 3];
-const rings = ['x', 'o', 'o'];
+const rings = ['x', 'o', 'x'];
+
+// const axes = getAxes(schlafli, -1);
+// console.log(axes);
+
+// const groupList = makeSymmetryGroupList(schlafli, 1);
+// console.log(groupList);
+
+// const posetList = buildPosetList(schlafli);
+
+// const basicVec = getBasicVec(schlafli, rings);
+// const builder = buildPoset(schlafli);
+// const cleanedPoset = cleanPoset(builder(basicVec));
+
+const wirePoset = buildWirePoset(schlafli, rings);
+console.log(wirePoset);
+
+// console.log(`\n${GREEN}去重 Poset: ${schlafli} ${rings}${RESET}`, cleanedPoset);
+// console.log(`${BLUE}vertexList: ${RESET}`, cleanedPoset.vertexList.map(vec => vec.elements));
+
 // const builder = buildPoset(schlafli)
 // const basicVec = getBasicVec(schlafli, rings);
 // const poset = builder(basicVec);
