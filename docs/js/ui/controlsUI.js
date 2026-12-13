@@ -3,20 +3,7 @@
  * 实现 处理各模式 (C·F·V) 的 UI 交互绑定
  */
 
-/**
- * 根据当前模式同步三个模式按钮的 active 高亮
- * @param {string} currentMode - 'C' | 'F' | 'V'
- */
-function syncModeButtons(currentMode) {
-  const subnav = document.getElementById('subnav');
-  if (!subnav) return;
-  const c = subnav.querySelector('#btn-mode-c');
-  const f = subnav.querySelector('#btn-mode-f');
-  const v = subnav.querySelector('#btn-mode-v');
-  if (c) c.classList.toggle('active', currentMode === 'C');
-  if (f) f.classList.toggle('active', currentMode === 'F');
-  if (v) v.classList.toggle('active', currentMode === 'V');
-}
+import { updateNavActive } from './nav.js';
 
 function setupUI(mode, deps, target) {
   const {
@@ -112,7 +99,7 @@ function setupUI(mode, deps, target) {
   }
 
   // 返回同步函数
-  return syncModeButtons;
+  return updateNavActive;
 }
 
-export { syncModeButtons, setupUI };
+export { setupUI };

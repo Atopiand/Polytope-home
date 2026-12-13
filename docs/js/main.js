@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 
 // 引入 视图装配
-import { buildViews } from './core/viewRegistry.js';
+import { buildViews, VIEW_REGISTRY, initGroup, initViewKey } from './core/viewConfig.js';
 
 // 引入 窗口自适应
 import { initWindowResize } from './core/sceneSetup.js';
@@ -20,15 +20,14 @@ import {
 } from './core/recorder.js';
 
 // 引入 交互按钮
-import { setupUI, syncModeButtons } from './ui/controlsUI.js';
+import { setupUI } from './ui/controlsUI.js';
 
 // 引入 导航
-import { initNav, realignIndicator } from './ui/nav.js';
+import { initNav, updateNavActive, realignIndicator } from './ui/nav.js';
 
 // 引入 场景
 import { renderCIncremental, startAct, stopAct } from './view/sceneC.js';
-import { makeVScene } from './view/sceneV.js';
-import { makeFScene } from './view/sceneF.js';
+import { makeFScene, makeVScene } from './view/sceneF_V.js';
 import { makeNewScene } from './view/sceneCRPs.js';
 
 // ============================================================
@@ -39,9 +38,6 @@ let aspect = window.innerWidth / window.innerHeight;
 
 // 唯一的视图表: key -> { scene, camera, label, renderer, spawnedGroups, controls, target, focus }
 const viewMap = buildViews(frustum, aspect, () => getIsRotating());
-
-// 当前视图 key
-let currentMode = 'CRPs/3,3';
 
 // 右键菜单禁用
 document.addEventListener('contextmenu', (e) => {
@@ -72,9 +68,24 @@ const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 makeVScene(viewMap['120cells/V'].target);
 makeFScene(viewMap['120cells/F'].target);
 
-makeNewScene([3, 3], ['x', 'o', 'x'], viewMap['CRPs/3,3'].target);
-makeNewScene([4, 3], ['o', 'x', 'x'], viewMap['CRPs/4,3'].target);
-makeNewScene([5, 3], ['x', 'o', 'o'], viewMap['CRPs/5,3'].target);
+for (const familyKey in VIEW_REGISTRY) {
+  const family = VIEW_REGISTRY[familyKey];
+  for (const viewId in family.subItems) {
+    const item = family.subItems[viewId];
+
+    // 只有配了 rings 的才渲染
+    if (!item.rings) continue;
+
+    // 优先用子项自己的 schlafli; 否则回退到分组级 schlafli
+    const schlafli = item.schlafli ?? family.schlafli;
+    if (!schlafli) {
+      console.warn(`跳过 ${viewId}: 没有 schlafli`);
+      continue;
+    }
+
+    makeNewScene(schlafli, item.rings, viewMap[viewId].target);
+  }
+}
 
 // 初始化录制 与 相机自动旋转 (录制只针对 C 视图)
 // const C = viewMap['120cells/C'];
@@ -106,10 +117,16 @@ function showOnly(viewKey) {
   }
 }
 
+// 当前视图 key
+let currentMode = initViewKey;
+
 // ---- 状态切换 总部 ----
 function setMode(viewKey) {
   // 如果已经在目标视图, 直接返回
-  if (viewKey === currentMode) return;
+  if (viewKey === currentMode) {
+    updateNavActive();
+    return;
+  }
 
   // 1. 离开当前视图: 停建造循环、禁用当前视图的 controls
   const prev = viewMap[currentMode];
@@ -132,7 +149,7 @@ function setMode(viewKey) {
     sliderC.style.display = 'none';
     // ui.style.display = 'none';
     currentMode = viewKey;
-    syncModeButtons('');
+    updateNavActive();
     return;
   }
 
@@ -165,9 +182,7 @@ function setMode(viewKey) {
   }
 
   currentMode = viewKey;
-  syncModeButtons(currentMode === '120cells/C' ? 'C'
-    : currentMode === '120cells/F' ? 'F'
-      : currentMode === '120cells/V' ? 'V' : '');
+  updateNavActive();
 }
 
 // 初始化左侧与顶部导航
@@ -193,20 +208,19 @@ setupUI('C', deps, viewMap['120cells/C'].target);
 setupUI('F', deps, viewMap['120cells/F'].target);
 setupUI('V', deps, viewMap['120cells/V'].target);
 
-// 初始状态: CRPs/{3,3}
 canvasWrap.style.display = '';
 placeholder.style.display = 'none';
 sliderC.style.display = 'none';
-showOnly('CRPs/3,3');
+showOnly(initViewKey);
 rangeCVal.textContent = String(sliderCount);
-syncModeButtons('');
+updateNavActive();
 sliderActive = true;
 
 // 先全部禁用, 再单独启用当前视图
 for (const v of Object.values(viewMap)) {
   v.controls.enabled = false;
 }
-viewMap['CRPs/3,3'].controls.enabled = true;
+viewMap[initViewKey].controls.enabled = true;
 
 // ============================================================
 // c.2. 动画循环

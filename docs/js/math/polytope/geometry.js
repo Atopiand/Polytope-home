@@ -216,10 +216,7 @@ function getBasicVec(schlafli, rings) {
     return Infinity; // 理论上不应传非 o/x 的字符
   });
   const vec = new VectorX(n + 1).set(...ringsNum);
-  return clamp(vec.applyMatrix(normalVecs.transpose().invert()));
+  return clamp(vec.applyMatrix(normalVecs.transpose().invert()).normalize().multiply(3));
 }
 
-export {
-  getReflectionMatrices,
-  getBasicVec
-};
+export { getReflectionMatrices, getBasicVec };

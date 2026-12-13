@@ -82,7 +82,14 @@ class VectorX {
     return new VectorX(this.n, this.elements.map((v, i) => v - vec.elements[i]));
   }
 
-  /**
+  multiply(num) {
+    if (typeof num !== 'number') {
+      throw new Error(`${RED}VectorX.multiply: multiply 只能与数字相乘, 收到 ${typeof num}${RESET}`);
+    }
+    return new VectorX(this.n, this.elements.map(v => v * num));
+  }
+
+   /**
    * 左乘矩阵 (M V) \
    * @param {MatrixX} mat 左乘矩阵
    * @returns {VectorX} 新向量
