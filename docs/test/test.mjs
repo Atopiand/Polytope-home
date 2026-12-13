@@ -22,18 +22,6 @@ import {
 const schlafli = [4, 3];
 const rings = ['x', 'o', 'x'];
 
-// const axes = getAxes(schlafli, -1);
-// console.log(axes);
-
-// const groupList = makeSymmetryGroupList(schlafli, 1);
-// console.log(groupList);
-
-// const posetList = buildPosetList(schlafli);
-
-// const basicVec = getBasicVec(schlafli, rings);
-// const builder = buildPoset(schlafli);
-// const cleanedPoset = cleanPoset(builder(basicVec));
-
 const wirePoset = buildWirePoset(schlafli, rings);
 console.log(wirePoset);
 
