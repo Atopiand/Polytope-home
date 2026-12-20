@@ -4,7 +4,7 @@
  * 实现 生成 对称矩阵 (Reflection Matrix)
  */
 
-import { RED, RESET } from '../../data/constants.js';
+import { RED, GREEN, RESET } from '../../data/constants.js';
 import { VectorX, isVector, EPS } from '../linear/vectorX.js';
 import { MatrixX, isMatrix } from '../linear/matrixX.js';
 
@@ -159,11 +159,20 @@ function getAxes(schlafli, i = -1) {
 
   const sine = Math.sqrt(clamp(1 - cosine ** 2));
   const vec = preVecs[0].clone();
-  
+
   const value = clamp(preValue * sine / cosine);
   vec.elements[n - i] = value;
 
   return { vecs: [vec, ...preVecs], lastValue: preValue / cosine };
+}
+
+const isTillingMap = new Map();
+
+function isTillingFunc(schlafli) {
+  if (!isTillingMap.has(schlafli)) {
+    getNormalVecs(schlafli);
+  }
+  return isTillingMap.has(schlafli) ? true : false;
 }
 
 /**
@@ -174,7 +183,29 @@ function getAxes(schlafli, i = -1) {
 function getNormalVecs(schlafli) {
   const n = schlafli.length;
   const axes = getAxes(schlafli, -1);
+  const det = axes.det();
+
+  let isTilling = false;
+  if (clamp(det) === 0) {
+    if (!isTillingMap.has(schlafli)) {
+      isTillingMap.set(schlafli, true);
+    }
+    isTilling = true;
+    const preSchlafli = n > 1 ? schlafli.slice(0, n - 1) : [2];
+    const preAxes = getAxes(preSchlafli, -1); // n 维矩阵
+
+    // 左下角嵌入 preAxes (n x n) 到 m 的右下/左下块:
+    // 行 1..n, 列 1..n 放入 preVecs 的分量
+    for (let r = 0; r < n; r++) {
+      for (let c = 0; c < n; c++) {
+        axes.elements[c * (n + 1) + (r + 1)] = preAxes.elements[c * n + r];
+      }
+    }
+  }
   const mat = clamp(axes.invert().transpose());
+  if (isTilling) {
+    mat.elements[n * (n + 1)] = 0; // 将右上角的值 设置为 0 退化
+  }
 
   const normalVecs = mat.toVectors().map(v => v.normalize());
   return new MatrixX(n + 1).set(...clamp(normalVecs));
@@ -193,8 +224,19 @@ function getReflectionMatrices(schlafli) {
   const mat = getNormalVecs(schlafli);
   const id = MatrixX.identity(n + 1);
 
+  const res = mat.toVectors().map(v => id.sub(MatrixX.outer(v, v).multiply(2)));
   // M = I - 2vvᵀ
-  return mat.toVectors().map(v => id.sub(MatrixX.outer(v, v).multiply(2)));
+
+  if (isTillingFunc(schlafli)) {
+    const lastMat = res[n]; // 最后一个矩阵
+    const translateVec = new VectorX(n + 1);
+    translateVec.elements[0] = 0;
+    translateVec.elements[1] = 4;
+    const homogeneous = MatrixX.fromTranslation(lastMat, translateVec);
+    res[n] = homogeneous;
+  }
+  
+  return res;
 }
 
 /**
@@ -215,8 +257,37 @@ function getBasicVec(schlafli, rings) {
     if (x === 'x') return 1;
     return Infinity; // 理论上不应传非 o/x 的字符
   });
+
+  let isTilling = isTillingFunc(schlafli);
+  let lastRing, lastVec;
+  
   const vec = new VectorX(n + 1).set(...ringsNum);
-  return clamp(vec.applyMatrix(normalVecs.transpose().invert()).normalize().multiply(3));
+  
+  if (isTilling) {
+    lastRing = vec.elements[n];
+    vec.elements[n] = 1; // 一化环
+    const vecs = normalVecs.toVectors();
+    lastVec = vecs[n];
+    
+    const idt = new VectorX(n + 1);
+    idt.elements[0] = 1;
+    vecs[n] = idt;
+    normalVecs.set(...vecs);
+  }
+  
+  const basicVec = vec.applyMatrix(normalVecs.transpose().invert())
+  
+  if (isTilling) {
+    basicVec.elements[0] = 0;
+    const coeff = 2 / (lastRing - lastVec.dot(basicVec));
+    basicVec.set(basicVec.multiply(coeff));
+    return basicVec;
+  }
+  return basicVec.normalize().multiply(3);
 }
 
-export { getReflectionMatrices, getBasicVec };
+export {
+  isTillingFunc,
+  getAxes, getNormalVecs,
+  getReflectionMatrices, getBasicVec
+};

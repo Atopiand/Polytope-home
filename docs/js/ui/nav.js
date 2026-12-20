@@ -8,7 +8,7 @@ import { VIEW_REGISTRY, initGroup, initViewKey, initViewKeyOfGroup } from '../co
 let currentGroup = initGroup;
 let currentViewKey = initViewKey;
 // 各一级分支上次选中的二级 key
-let lastViewKeyOfGroup = initViewKeyOfGroup;
+let lastViewKeyOfGroup = { ...initViewKeyOfGroup };
 
 let onSelect = () => { };
 
@@ -46,7 +46,7 @@ function renderSubnav(groupKey) {
   navButtons.clear();
 
   const family = VIEW_REGISTRY[groupKey];
-  if (!family) return;
+  if (!family || !family.subItems) return;
 
   for (const viewId in family.subItems) {
     const item = family.subItems[viewId];

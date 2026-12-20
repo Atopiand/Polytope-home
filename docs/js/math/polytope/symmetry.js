@@ -10,6 +10,7 @@ import { VectorX, EPS } from '../linear/vectorX.js';
 import { MatrixX } from '../linear/matrixX.js';
 import {
   dimensionSymbols, dimensionElements, clamp,
+  isTillingFunc,
   getReflectionMatrices,
   getBasicVec
 } from './geometry.js';
@@ -27,8 +28,13 @@ function makeSymmetrySequence(schlafli, k) {
   const rings = new Array(n + 1).fill('o');
   rings[k] = 'x';
 
+  const isTilling = isTillingFunc(schlafli);
+  const tillingRadium = (n === 2) ? 25 : (n === 3) ? 8 : 10;
+
   const basicVec = getBasicVec(schlafli, rings);
   const mats = getReflectionMatrices(schlafli);
+
+  const newVec = new VectorX(n + 2).set(...basicVec.elements, 1);
 
   const vecCache = [];
   function hasVec(vec) {
@@ -51,6 +57,7 @@ function makeSymmetrySequence(schlafli, k) {
     for (let i = 0; i <= n; i++) {
       const newVec = lastVec.applyMatrix(mats[i]);
       if (!hasVec(newVec)) {
+        if (isTilling && newVec.distance(basicVec) > tillingRadium) continue;
         queue.push({ seq: dimensionSymbols[i] + seq, lastVec: newVec });
         res.push(dimensionSymbols[i] + seq);
       }
@@ -172,7 +179,7 @@ function buildPoset(schlafli) {
       }
       const first = symSeq[0];
       const rest = symSeq.slice(1);
-
+      
       const m = clamp(mats[symbols.indexOf(first)].multiply(getMat(rest)));
       matMap.set(symSeq, m);
       return m;
@@ -339,4 +346,4 @@ function buildWirePoset(schlafli, rings) {
   }
 }
 
-export { buildWirePoset };
+export { makeSymmetrySequence, buildWirePoset };

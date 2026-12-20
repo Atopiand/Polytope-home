@@ -83,9 +83,9 @@ function makeAxis(scene, labels, r) {
   makeArrow(scene, new THREE.Vector3(...yAxis), 0x33ff33, AXIS_LEN, ARROW_LEN, ARROW_RADIUS);
   makeArrow(scene, new THREE.Vector3(...zAxis), 0x3366ff, AXIS_LEN, ARROW_LEN, ARROW_RADIUS);
 
-  scene.add(makeLabel(xLabel, new THREE.Vector3(...xrAxis), 'label axis'));
-  scene.add(makeLabel(yLabel, new THREE.Vector3(...yrAxis), 'label axis'));
-  scene.add(makeLabel(zLabel, new THREE.Vector3(...zrAxis), 'label axis'));
+  // scene.add(makeLabel(xLabel, new THREE.Vector3(...xrAxis), 'label axis'));
+  // scene.add(makeLabel(yLabel, new THREE.Vector3(...yrAxis), 'label axis'));
+  // scene.add(makeLabel(zLabel, new THREE.Vector3(...zrAxis), 'label axis'));
 }
 
 // ---- 3. 灯光 ----
@@ -109,8 +109,8 @@ function addLightsToScene(scene) {
 }
 
 // ---- 3. 核心环境创建 ----
-// 每个视图一套独立的 WebGLRenderer + canvas, 均 append 到 #canvas-wrap
-function createViewEnvironment(frustum, aspect) {
+// 改为：只创建 scene + camera；renderer / labelRenderer 由外部每组共享
+function createViewEnvironment(frustum, aspect, renderer, labelRenderer) {
   const scene = new THREE.Scene();
   scene.background = makeGradientBackground(BLUE_1, PURPLE_1);
   addLightsToScene(scene);
@@ -119,25 +119,9 @@ function createViewEnvironment(frustum, aspect) {
     -frustum * aspect, frustum * aspect,
     frustum, -frustum, 0.1, 1000
   );
+  camera.up.set(1, 0, 0);
   camera.position.set(8, 8, 12);
   camera.lookAt(0, 0, 0);
-
-  // 该视图专属的 WebGLRenderer 与 canvas
-  const renderer = new THREE.WebGLRenderer({ antialias: true });
-  renderer.setSize(window.innerWidth, window.innerHeight);
-  renderer.setPixelRatio(window.devicePixelRatio);
-  renderer.domElement.style.position = 'absolute';
-  renderer.domElement.style.top = '0';
-  renderer.domElement.style.left = '0';
-  document.getElementById('canvas-wrap').appendChild(renderer.domElement);
-
-  const labelRenderer = new CSS2DRenderer();
-  labelRenderer.setSize(window.innerWidth, window.innerHeight);
-  labelRenderer.domElement.style.position = 'absolute';
-  labelRenderer.domElement.style.top = '0';
-  labelRenderer.domElement.style.left = '0';
-  labelRenderer.domElement.style.pointerEvents = 'none';
-  document.getElementById('canvas-wrap').appendChild(labelRenderer.domElement);
 
   makeAxis(scene, ['X', 'Y', 'Z'], 6.5);
 

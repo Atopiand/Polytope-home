@@ -10,8 +10,8 @@ export const EPS = 1e-10;
 
 class VectorX {
   constructor(n, elements = null) {
-    if (n < 1 || n > 10) {
-      throw new Error(`${RED}VectorX 维度限制在 1 ~ 10 之间, 收到 ${n}${RESET}`);
+    if (n < 1 || n > 5) {
+      throw new Error(`${RED}VectorX 维度限制在 1 ~ 5 之间, 收到 ${n}${RESET}`);
     }
     this.n = n;
     this.isVectorX = true; // 通用标识
@@ -23,7 +23,13 @@ class VectorX {
   }
 
   set(...values) {
-    if (values.length !== this.n) {
+    if (values.length === 1 && values[0].isVectorX) {
+      if (values[0].n !== this.n) {
+        throw new Error(`${RED}VectorX.set: 维度不匹配, 收到 ${values[0].n} 个参数, 期望 ${this.n} 个${RESET}`);
+      }
+      this.elements = new Float64Array(values[0].elements);
+      return this;
+    } else if (values.length !== this.n) {
       throw new Error(`${RED}VectorX.set: 期望 ${this.n} 个参数, 收到 ${values.length} 个${RESET}`);
     }
     this.elements = new Float64Array(values);
@@ -95,9 +101,24 @@ class VectorX {
    * @returns {VectorX} 新向量
    */
   applyMatrix(mat) {
-    if (!mat.isMatrixX || this.n !== mat.n) {
-      throw new Error(`${RED}VectorX.applyMatrix: 维度不匹配或非 MatrixX${RESET}`);
+    if (!mat.isMatrixX) {
+      throw new Error(`${RED}VectorX.applyMatrix: 左乘矩阵必须是 MatrixX 类型${RESET}`);
+    } else if (!mat.isHomogeneous) {
+      if (this.n !== mat.n) {
+        throw new Error(`${RED}VectorX.applyMatrix: 维度不匹配, 期望 ${this.n} 维, 收到 ${mat.n} 维矩阵${RESET}`);
+      }
+    } else {
+      if (this.n + 1 !== mat.n && this.n !== mat.n) {
+        throw new Error(`${RED}VectorX.applyMatrix: 维度不匹配, 期望 ${this.n} 维 或 ${this.n + 1} 维, 收到 ${mat.n} 维矩阵${RESET}`);
+      }
     }
+
+    if (this.n + 1 === mat.n && mat.isHomogeneous) {
+      const newVec = new VectorX(this.n + 1).set(...this.elements, 1);
+      const multiVec = newVec.applyMatrix(mat);
+      return new VectorX(this.n).set(...multiVec.elements.slice(0, this.n));
+    }
+
     const res = new VectorX(this.n);
     for (let row = 0; row < this.n; row++) {
       let sum = 0;

@@ -5,16 +5,17 @@
  * 内部使用 列优先 (Column-Major) 存储
  */
 
-import { RED, RESET } from '../../data/constants.js';
-import { VectorX } from './vectorX.js';
+import { RED, YELLOW, RESET } from '../../data/constants.js';
+import { EPS, VectorX } from './vectorX.js';
 
 class MatrixX {
   constructor(n, elements = null) {
-    if (n < 1 || n > 10) {
-      throw new Error(`${RED}MatrixX 维度限制在 1 ~ 10 之间, 收到 ${n}${RESET}`);
+    if (n < 1 || n > 5) {
+      throw new Error(`${RED}MatrixX 维度限制在 1 ~ 5 之间, 收到 ${n}${RESET}`);
     }
     this.n = n;
     this.isMatrixX = true; // 通用标识
+    this.isHomogeneous = false; // 齐次矩阵
     if (elements) {
       this.elements = new Float64Array(elements);
     } else {
@@ -26,7 +27,10 @@ class MatrixX {
    * 兼容 set 传入 n*n 个数字, 或者传入 n 个 VectorX (列向量)
    */
   set(...args) {
-    if (args.length === this.n && args[0].isVectorX) {
+    if (args.length === 1 && args[0].isMatrixX) {
+      this.elements = new Float64Array(args[0].elements);
+      return this;
+    } else if (args.length === this.n && args[0].isVectorX) {
       // 传入 n 个 VectorX, 每个代表一列
       let idx = 0;
       for (let col = 0; col < this.n; col++) {
@@ -44,6 +48,39 @@ class MatrixX {
 
   clone() {
     return new MatrixX(this.n, this.elements);
+  }
+
+  /**
+   * 由 n x n 矩阵与 n 维平移矢量 构造 (n+1) x (n+1) 齐次平移矩阵
+   * @param {MatrixX} mat n x n 线性变换矩阵
+   * @param {VectorX} vec n 维平移矢量
+   * @returns {MatrixX} (n+1) x (n+1) 齐次矩阵, 带 isHomogeneous 标记
+   */
+  static fromTranslation(mat, vec) {
+    if (!mat.isMatrixX || !vec.isVectorX || mat.n !== vec.n) {
+      throw new Error(`${RED}MatrixX.fromTranslation: 维度不匹配或类型错误${RESET}`);
+    }
+    const n = mat.n;
+    const res = new MatrixX(n + 1);
+    const E = res.elements;
+    const M = mat.elements;
+    const V = vec.elements;
+
+    // 左上 n x n 线性块
+    for (let col = 0; col < n; col++) {
+      for (let row = 0; row < n; row++) {
+        E[col * (n + 1) + row] = M[col * n + row];
+      }
+    }
+    // 第 n 列 (最后一列) 的前 n 行 = 平移矢量
+    for (let row = 0; row < n; row++) {
+      E[n * (n + 1) + row] = V[row];
+    }
+    // 右下角 = 1
+    E[n * (n + 1) + n] = 1;
+
+    res.isHomogeneous = true;
+    return res;
   }
 
   /**
@@ -79,6 +116,64 @@ class MatrixX {
     }
     return res;
   }
+  
+  toPrint(color = YELLOW) {
+    const n = this.n;
+    const rows = this.transpose().toVectors(); // 列优先转为行优先
+
+    function clamp(v) {
+      if (!Number.isFinite(v)) return v; // NaN / Infinity 不钳
+      if (Math.abs(v - 1) < EPS) return 1;
+      if (Math.abs(v) < EPS) return 0;
+      if (Math.abs(v + 1) < EPS) return -1;
+      return v;
+    }
+    const vals = [];
+    let maxInt = 0, maxFrac = 0;
+
+    for (let r = 0; r < n; r++) {
+      const row = [];
+      for (let c = 0; c < n; c++) {
+        const v = clamp(rows[r].elements[c]);
+        let s = v.toFixed(4).replace(/\.?0+$/, '');
+        if (s === '-0' || s === '') s = '0';
+        const [iPart, fPart = ''] = s.split('.');
+        maxInt = Math.max(maxInt, iPart.length);
+        maxFrac = Math.max(maxFrac, fPart.length);
+        row.push([iPart, fPart]);
+      }
+      vals.push(row);
+    }
+
+    const lines = [];
+    for (let r = 0; r < n; r++) {
+      const row = [];
+      for (let c = 0; c < n; c++) {
+        const [iPart, fPart] = vals[r][c];
+        const i = iPart.padStart(maxInt, ' ');
+        const hasFrac = fPart.length > 0;
+
+        // 数字本体：有小数才带小数点，否则只输出整数
+        const body = hasFrac ? `${i}.${fPart}` : i;
+
+        // 对齐宽度：整数 + 小数点 + 小数位（全局）
+        const alignedWidth = maxInt + (maxFrac > 0 ? maxFrac + 1 : 0);
+
+        // 只有数字标黄，逗号白色（默认色），尾部对齐空格在颜色之外
+        const coloredNum = color + body + RESET;
+        const comma = c < n - 1 ? ',' : '';
+        const cell = coloredNum + RESET + comma + RESET
+          + ' '.repeat(Math.max(0, alignedWidth - body.length
+              + (c < n - 1 ? 0 : 1)));
+
+        row.push(cell);
+      }
+      lines.push('[' + RESET + row.join('  ') + RESET + ']');
+    }
+
+    console.log(lines.join('\n'));
+    return '';
+  }
 
   add(mat) {
     if (!mat.isMatrixX || this.n !== mat.n) {
@@ -101,9 +196,51 @@ class MatrixX {
       return res;
     }
     const mat = v;
-    if (!mat.isMatrixX || this.n !== mat.n) {
-      throw new Error(`${RED}MatrixX.multiply: 维度不匹配或非 MatrixX${RESET}`);
+    if (!mat.isMatrixX) {
+      throw new Error(`${RED}MatrixX.multiply: 非 MatrixX${RESET}`);
+    } else if (!this.isHomogeneous && !mat.isHomogeneous) {
+      if (this.n !== mat.n) {
+        throw new Error(`${RED}MatrixX.multiply: 维度不匹配, 期望 ${this.n} 维, 收到 ${mat.n} 维矩阵${RESET}`);
+      }
+    } else {
+      if (this.n !== mat.n && this.n + 1 !== mat.n && this.n !== mat.n + 1) {
+        throw new Error(`${RED}MatrixX.multiply: 维度不匹配, 期望 ${this.n - 1} 或 ${this.n} 或 ${mat.n + 1} 维, 收到 ${mat.n} 维矩阵${RESET}`);
+      }
     }
+
+    // 齐次升维兼容: n x n 与 (n+1)x(n+1) isHomogeneous 相乘
+    if (this.n + 1 === mat.n) {
+      const n = this.n;
+      const h = new MatrixX(n + 1);
+      const E = h.elements;
+      const M = this.elements;
+      // 左上 n x n
+      for (let col = 0; col < n; col++) {
+        for (let row = 0; row < n; row++) {
+          E[col * (n + 1) + row] = M[col * n + row];
+        }
+      }
+      // 最后一列前 n 行为 0, 右下角 1
+      E[n * (n + 1) + n] = 1;
+      h.isHomogeneous = true;
+      return h.multiply(mat);
+    }
+    if (this.n === mat.n + 1) {
+      // 反向: 齐次矩阵 与 n x n 相乘 -> 把后者升维后相乘
+      const n = mat.n;
+      const h = new MatrixX(n + 1);
+      const E = h.elements;
+      const M = mat.elements;
+      for (let col = 0; col < n; col++) {
+        for (let row = 0; row < n; row++) {
+          E[col * (n + 1) + row] = M[col * n + row];
+        }
+      }
+      E[n * (n + 1) + n] = 1;
+      h.isHomogeneous = true;
+      return this.multiply(h);
+    }
+    
     const n = this.n;
     const res = new MatrixX(n);
     for (let col = 0; col < n; col++) {
@@ -115,6 +252,9 @@ class MatrixX {
         }
         res.elements[col * n + row] = sum;
       }
+    }
+    if (this.isHomogeneous && mat.isHomogeneous) {
+      res.isHomogeneous = true;
     }
     return res;
   }

@@ -37,7 +37,8 @@ let frustum = 8;
 let aspect = window.innerWidth / window.innerHeight;
 
 // 唯一的视图表: key -> { scene, camera, label, renderer, spawnedGroups, controls, target, focus }
-const viewMap = buildViews(frustum, aspect, () => getIsRotating());
+const { viewDefs: viewMap, groupRenderers, groupLabelRenderers } =
+  buildViews(frustum, aspect, () => getIsRotating());
 
 // 右键菜单禁用
 document.addEventListener('contextmenu', (e) => {
@@ -48,8 +49,8 @@ document.addEventListener('contextmenu', (e) => {
 // a.2. 窗口自适应
 // ============================================================
 const allCameras = Object.values(viewMap).map(v => v.camera);
-const allRenderers = Object.values(viewMap).map(v => v.renderer);
-const allLabels = Object.values(viewMap).map(v => v.label);
+const allRenderers = Object.values(groupRenderers);
+const allLabels = Object.values(groupLabelRenderers);
 
 initWindowResize(frustum, allCameras, allRenderers, allLabels);
 
@@ -109,11 +110,13 @@ let sliderActive = false;
 
 function showOnly(viewKey) {
   const cur = viewMap[viewKey];
-  for (const r of allRenderers) {
-    r.domElement.style.display = (cur && r === cur.renderer) ? '' : 'none';
+  const curGroup = cur ? cur.groupKey : null;
+
+  for (const [g, r] of Object.entries(groupRenderers)) {
+    r.domElement.style.display = (g === curGroup) ? '' : 'none';
   }
-  for (const l of allLabels) {
-    l.domElement.style.display = (cur && l === cur.label) ? '' : 'none';
+  for (const [g, l] of Object.entries(groupLabelRenderers)) {
+    l.domElement.style.display = (g === curGroup) ? '' : 'none';
   }
 }
 
