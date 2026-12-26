@@ -116,27 +116,38 @@ class MatrixX {
     }
     return res;
   }
-  
+
+  /**
+   * 以彩色文本形式打印矩阵到控制台 (按行对齐, 便于调试观察)
+   * @param {string} [color=YELLOW] 数字使用的 ANSI 颜色码; 逗号与括号保持默认色
+   * @returns {string} 恒为空字符串 (仅为兼容统一审计接口的返回约定)
+   */
   toPrint(color = YELLOW) {
     const n = this.n;
     const rows = this.transpose().toVectors(); // 列优先转为行优先
 
+    /**
+     * @param {number} v 原始数值
+     * @returns {number} 吸附后的数值 (非有限值原样返回)
+     */
     function clamp(v) {
-      if (!Number.isFinite(v)) return v; // NaN / Infinity 不钳
+      if (!Number.isFinite(v)) return v; // NaN / Infinity
       if (Math.abs(v - 1) < EPS) return 1;
       if (Math.abs(v) < EPS) return 0;
       if (Math.abs(v + 1) < EPS) return -1;
       return v;
     }
     const vals = [];
-    let maxInt = 0, maxFrac = 0;
+    let maxInt = 0, maxFrac = 0; // 全局最大整数位宽 / 小数位宽, 用于整体对齐
 
+    // 1. 格式化所有元素, 拆分为 [整数部分, 小数部分] 并统计最大宽度
     for (let r = 0; r < n; r++) {
       const row = [];
       for (let c = 0; c < n; c++) {
         const v = clamp(rows[r].elements[c]);
+        // 保留 4 位小数后去除末尾多余的 0 和小数点
         let s = v.toFixed(4).replace(/\.?0+$/, '');
-        if (s === '-0' || s === '') s = '0';
+        if (s === '-0' || s === '') s = '0'; // 修正负零与空串
         const [iPart, fPart = ''] = s.split('.');
         maxInt = Math.max(maxInt, iPart.length);
         maxFrac = Math.max(maxFrac, fPart.length);
@@ -145,12 +156,13 @@ class MatrixX {
       vals.push(row);
     }
 
+    // 2. 按全局宽度补齐空格并着色, 拼接成 [ ... , ... ] 的文本行
     const lines = [];
     for (let r = 0; r < n; r++) {
       const row = [];
       for (let c = 0; c < n; c++) {
         const [iPart, fPart] = vals[r][c];
-        const i = iPart.padStart(maxInt, ' ');
+        const i = iPart.padStart(maxInt, ' '); // 整数右对齐
         const hasFrac = fPart.length > 0;
 
         // 数字本体：有小数才带小数点，否则只输出整数
@@ -164,11 +176,11 @@ class MatrixX {
         const comma = c < n - 1 ? ',' : '';
         const cell = coloredNum + RESET + comma + RESET
           + ' '.repeat(Math.max(0, alignedWidth - body.length
-              + (c < n - 1 ? 0 : 1)));
+            + (c < n - 1 ? 0 : 1)));
 
         row.push(cell);
       }
-      lines.push('[' + RESET + row.join('  ') + RESET + ']');
+      lines.push('[' + RESET + row.join('  ') + RESET + ']'); // 整行包裹方括号
     }
 
     console.log(lines.join('\n'));
@@ -204,7 +216,7 @@ class MatrixX {
       }
     } else {
       if (this.n !== mat.n && this.n + 1 !== mat.n && this.n !== mat.n + 1) {
-        throw new Error(`${RED}MatrixX.multiply: 维度不匹配, 期望 ${this.n - 1} 或 ${this.n} 或 ${mat.n + 1} 维, 收到 ${mat.n} 维矩阵${RESET}`);
+        throw new Error(`${RED}MatrixX.multiply: 维度不匹配, 期望 ${this.n} 或 ${this.n} ± 1 维, 收到 ${mat.n} 维矩阵${RESET}`);
       }
     }
 
@@ -240,7 +252,7 @@ class MatrixX {
       h.isHomogeneous = true;
       return this.multiply(h);
     }
-    
+
     const n = this.n;
     const res = new MatrixX(n);
     for (let col = 0; col < n; col++) {
@@ -270,6 +282,59 @@ class MatrixX {
       for (let row = 0; row < n; row++)
         m.elements[col * n + row] = a.elements[row] * b.elements[col];
     return m;
+  }
+
+  /**
+   * 多元叉乘: 给定 n-1 个 n 维向量, 返回与它们都正交的 n 维向量
+   * 结果向量的第 k 个分量 = (-1)^k * det(去掉第 k 个分量后的 (n-1)x(n-1) 矩阵)
+   * 
+   * @param {...VectorX} vectors n-1 个 n 维向量
+   * @returns {VectorX} 叉乘结果 (n 维向量)
+   */
+  static cross(...vectors) {
+    function clamp(v) {
+      if (!Number.isFinite(v)) return v; // NaN / Infinity
+      if (Math.abs(v - 1) < EPS) return 1;
+      if (Math.abs(v) < EPS) return 0;
+      if (Math.abs(v + 1) < EPS) return -1;
+      return v;
+    }
+
+    if (vectors.length < 1) {
+      throw new Error(`${RED}MatrixX.cross: 至少需要 1 个向量${RESET}`);
+    }
+    const first = vectors[0];
+    if (!first.isVectorX) {
+      throw new Error(`${RED}MatrixX.cross: 第 0 个参数非 VectorX${RESET}`);
+    }
+    const n = first.n;
+    if (vectors.length !== n - 1) {
+      throw new Error(`${RED}MatrixX.cross: 需要 ${n - 1} 个 ${n} 维向量, 收到 ${vectors.length} 个${RESET}`);
+    }
+    for (let i = 0; i < vectors.length; i++) {
+      if (!vectors[i].isVectorX || vectors[i].n !== n) {
+        throw new Error(`${RED}MatrixX.cross: 第 ${i} 个向量维度不匹配或非 VectorX${RESET}`);
+      }
+    }
+  
+    const res = new VectorX(n);
+  
+    for (let k = 0; k < n; k++) {
+      const sub = new MatrixX(n - 1);
+      const E = sub.elements;
+      for (let col = 0; col < n - 1; col++) {
+        const origIdx = col < k ? col : col + 1;
+        for (let row = 0; row < n - 1; row++) {
+          E[col * (n - 1) + row] = vectors[row].elements[origIdx];
+        }
+      }
+      const det = sub.det();
+      // 符号: (-1)^(n-1+k)
+      const sign = ((n - 1 + k) % 2 === 0) ? 1 : -1;
+      res.elements[k] = clamp(sign * det);
+    }
+  
+    return res;
   }
 
   /**
@@ -439,14 +504,4 @@ function isMatrix(data) {
   return data && data.isMatrixX;
 }
 
-/**
- * 获取矩阵的维度 (2~10)
- */
-function getMatrixDimension(m) {
-  if (m.isMatrixX) return m.n;
-  if (m.isMatrix3) return 3;
-  if (m.isMatrix4) return 4;
-  return 0;
-}
-
-export { MatrixX, isMatrix, getMatrixDimension };
+export { MatrixX, isMatrix };

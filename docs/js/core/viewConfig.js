@@ -20,7 +20,7 @@ export const initViewKeyOfGroup = {
   'Octahedral': '43/seed',
   '{3,6}': '36/seed',
   'Icosahedral': '53/seed',
-  'Cubes': '434/seed',
+  //'Cubes': '434/seed',
   'others': 'others/empty',
 };
 
@@ -80,6 +80,7 @@ const VIEW_REGISTRY = {
       '53/greatrhombate': { label: '大斜方', rings: ['x', 'x', 'x'] }
     }
   },
+  /*
   'Cubes': {
     label: 'Cubes',
     schlafli: [4, 3, 4],
@@ -100,7 +101,7 @@ const VIEW_REGISTRY = {
       '434/xoxx': { label: '角柱斜方', rings: ['x', 'o', 'x', 'x'] },
       '434/xxxx': { label: '大角柱', rings: ['x', 'x', 'x', 'x'] }
     }
-  },
+  },*/
   'others': {
     label: 'others/empty',
     subItems: null
@@ -113,10 +114,16 @@ function makeControls(camera, domElement) {
   c.enableDamping = true;
   c.dampingFactor = 0.1;
   c.target.set(0, 0, 0);
+  c.enablePan = false;          // 禁用平移
+  c.enableZoom = true;          // 保留缩放
+  c.enableRotate = true;        // 保留旋转
+  c.zoomSpeed = 4.0;            // 放大滚轮缩放速率 (默认 1.0)
+  c.minZoom = 0.4;              // 最小缩放 (拉远)
+  c.maxZoom = 2.1;              // 最大缩放 (拉近)
   c.mouseButtons = {
     LEFT: THREE.MOUSE.ROTATE,
-    MIDDLE: THREE.MOUSE.PAN,
-    RIGHT: THREE.MOUSE.PAN,
+    MIDDLE: null,               // 中键不再平移
+    RIGHT: null,                // 右键不再平移
   };
   return c;
 }
@@ -168,20 +175,43 @@ function buildViews(frustum, aspect, getIsRotating) {
     groupRenderers[familyKey] = renderer;
     groupLabelRenderers[familyKey] = labelRenderer;
 
+    // 一组一个 scene + camera (轴/灯光/背景只建一次, 子场景共享)
+    const env = createViewEnvironment(frustum, aspect, renderer, labelRenderer);
+    const groupScene = env.scene;
+    const groupCamera = env.camera;
+
+    // 一组一个 controls (绑在 group 的 canvas 上)
+    const groupControls = makeControls(groupCamera, renderer.domElement);
+
+    // 一组一个 focus (绑在 group 的 canvas 上, 避免重复绑事件)
+    const groupFocus = initFocusControls(
+      { renderer, camera: groupCamera, controls: groupControls },
+      getIsRotating
+    );
+
     for (const viewId in family.subItems) {
-      // 为每个条目创建独立的 scene + camera
-      const env = createViewEnvironment(frustum, aspect, renderer, labelRenderer);
+      // 每个子场景一个"图形容器" Group, 初始不可见
+      const shapeGroup = new THREE.Group();
+      shapeGroup.name = `shape-${viewId}`;
+      shapeGroup.visible = false;
+      groupScene.add(shapeGroup);
+
       const def = {
         groupKey: familyKey,
-        scene: env.scene, camera: env.camera, label: env.labelRenderer,
-        renderer: env.renderer, spawnedGroups: [],
-        // 把 UI 数据也存进 viewDefs，方便 nav.js 调用
+        scene: groupScene,          // 共享
+        camera: groupCamera,        // 共享
+        label: labelRenderer,
+        renderer: renderer,
+        controls: groupControls,    // 共享
+        shapeGroup: shapeGroup,     // 该子场景的图形容器
+        spawnedGroups: [],          // 该子场景生成的图形 (挂到 shapeGroup 下)
+        axisGroup: env.axisGroup,   // 共享 (每帧反向缩放以抵消 camera.zoom)
         labelText: family.subItems[viewId].label,
         groupLabel: family.label
       };
-      def.controls = makeControls(def.camera, def.renderer.domElement);
-      def.target = { scene: def.scene, spawnedGroups: def.spawnedGroups };
-      def.focus = initFocusControls({ renderer: def.renderer, camera: def.camera, controls: def.controls }, getIsRotating);
+      // target 指向 shapeGroup, 这样 makeShape 生成的图形会加到 shapeGroup 下
+      def.target = { scene: shapeGroup, spawnedGroups: def.spawnedGroups };
+      def.focus = groupFocus;       // 共享
 
       viewDefs[viewId] = def;
     }

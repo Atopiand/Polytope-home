@@ -9,7 +9,9 @@ import { WHITE, lightenColor } from '../data/constants.js';
 import { affined } from '../math/transform.js';
 import { buildWirePoset } from '../math/polytope/symmetry.js';
 
-const DEG = 180 / Math.PI;
+import { VectorX, isVector } from '../math/linear/vectorX.js';
+import { Poset, isPoset } from '../math/polytope/poset.js';
+
 const RED = '\x1b[31m';
 const GREEN = '\x1b[32m';
 const BLUE = '\x1b[34m';
@@ -38,12 +40,19 @@ function showPoints(vertices, vertexColor, target) {
 /**
  * 根据偏序集 (poset) 一体成型渲染 点-棱-面
  * 
- * @param {Object} poset - 包含 vertexList, edgeList, faceList 的数据对象
+ * @param {Poset} poset - 包含 vertexList, edgeList, faceList 的数据对象
  * @param {Object} opts - 样式
  * @param {Object} target - { scene, spawnedGroups }
  */
 function make3DShapeFromPoset(poset, opts = {}, target) {
-  const { vertexList, edgeList, faceList, cellList = [] } = poset;
+  if (!isPoset(poset)) {
+    throw new Error(`${RED}make3DShapeFromPoset: poset 应为 Poset 类型${RESET}`);
+  };
+  if (poset.getFaceType() !== 'FtoV') {
+    throw new Error(`${RED}make3DShapeFromPoset: poset 应为 FtoV 类型${RESET}`);
+  }
+
+  const [ vertexList, edgeList, faceList, cellList ] = [poset.get(0) || [], poset.get(1) || [], poset.get(2) || [], poset.get(3) || poset.get(4) || []];
   const { scene, spawnedGroups } = target;
 
   const {
@@ -68,7 +77,7 @@ function make3DShapeFromPoset(poset, opts = {}, target) {
   // 1. 坐标提取
   const newVertices = vertexList.map(v => {
     // 兼容传入 VectorX 对象 · Vector3 · 普通数组
-    if (v.isVectorX) {
+    if (isVector(v)) {
       return v.elements.slice(0, 3);
     }
     else if (v.isVector3) {
@@ -83,17 +92,20 @@ function make3DShapeFromPoset(poset, opts = {}, target) {
   const group = new THREE.Group();
   group.name = name;
 
-  // 2. 渲染顶点
+  // 2. 渲染顶点 (InstancedMesh 球体)
   if (showVertices && newVertices.length > 0) {
-    const pg = new THREE.BufferGeometry();
-    const arr = new Float32Array(newVertices.length * 3);
-    newVertices.forEach((v, i) => {
-      arr[i * 3] = v[0]; arr[i * 3 + 1] = v[1]; arr[i * 3 + 2] = v[2];
+    const sphereGeo = new THREE.SphereGeometry(0.08, 12, 8);
+    const sphereMat = new THREE.MeshStandardMaterial({
+      color: vertexColor, metalness: 0.1, roughness: 0.1,
     });
-    pg.setAttribute('position', new THREE.BufferAttribute(arr, 3));
-    group.add(new THREE.Points(pg, new THREE.PointsMaterial({
-      color: vertexColor, size: 6, sizeAttenuation: false,
-    })));
+    const inst = new THREE.InstancedMesh(sphereGeo, sphereMat, newVertices.length);
+    const matrix = new THREE.Matrix4();
+    newVertices.forEach((v, i) => {
+      matrix.setPosition(v[0], v[1], v[2]);
+      inst.setMatrixAt(i, matrix);
+    });
+    inst.instanceMatrix.needsUpdate = true;
+    group.add(inst);
   }
 
   // 3. 渲染棱 (圆柱体)
@@ -204,7 +216,7 @@ function makeShapeTransformed(source, scalar, rotator, translator, opts = {}, ta
     p.applyMatrix4(transformer);
     return p;
   });
-  const poset = { vertexList: newVertices, edgeList, faceList };
+  const poset = new Poset(3).setFaceType('FtoV').set(0, newVertices).set(1, edgeList).set(2, faceList);
   return make3DShapeFromPoset(poset, opts, target);
 }
 
@@ -214,7 +226,6 @@ function makeShapeTransformed(source, scalar, rotator, translator, opts = {}, ta
  */
 function makeShapeInCRPs(schlafli, rings, opts, target) {
   const wirePoset = buildWirePoset(schlafli, rings);
-  console.log(wirePoset)
   return make3DShapeFromPoset(wirePoset, opts, target);
 }
 

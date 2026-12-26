@@ -30,7 +30,7 @@ function makeGradientBackground(colorTop, colorBottom) {
 }
 
 // ---- 2. 坐标轴工具 ----
-function makeAxisline(scene, dir, color, AXIS_LEN, AXIS_RADIUS) {
+function makeAxisline(dir, color, AXIS_LEN, AXIS_RADIUS) {
   const len = AXIS_LEN;
   const cyl = new THREE.Mesh(
     new THREE.CylinderGeometry(AXIS_RADIUS, AXIS_RADIUS, len, 12),
@@ -39,10 +39,10 @@ function makeAxisline(scene, dir, color, AXIS_LEN, AXIS_RADIUS) {
   const up = new THREE.Vector3(0, 1, 0);
   cyl.quaternion.setFromUnitVectors(up, dir.clone().normalize());
   cyl.position.copy(dir.clone().normalize().multiplyScalar(len / 2));
-  scene.add(cyl);
+  return cyl;
 }
 
-function makeArrow(scene, dir, color, AXIS_LEN, ARROW_LEN, ARROW_RADIUS) {
+function makeArrow(dir, color, AXIS_LEN, ARROW_LEN, ARROW_RADIUS) {
   const d = dir.clone().normalize();
   const cone = new THREE.Mesh(
     new THREE.ConeGeometry(ARROW_RADIUS, ARROW_LEN, 16),
@@ -51,7 +51,7 @@ function makeArrow(scene, dir, color, AXIS_LEN, ARROW_LEN, ARROW_RADIUS) {
   const up = new THREE.Vector3(0, 1, 0);
   cone.quaternion.setFromUnitVectors(up, d);
   cone.position.copy(d.clone().multiplyScalar(AXIS_LEN + ARROW_LEN / 2));
-  scene.add(cone);
+  return cone;
 }
 
 function makeLabel(text, position, className = 'label') {
@@ -75,17 +75,23 @@ function makeAxis(scene, labels, r) {
   const yrAxis = yAxis.map(i => r * i);
   const zrAxis = zAxis.map(i => r * i);
 
-  makeAxisline(scene, new THREE.Vector3(...xAxis), 0xff3333, AXIS_LEN, AXIS_RADIUS);
-  makeAxisline(scene, new THREE.Vector3(...yAxis), 0x33ff33, AXIS_LEN, AXIS_RADIUS);
-  makeAxisline(scene, new THREE.Vector3(...zAxis), 0x3366ff, AXIS_LEN, AXIS_RADIUS);
+  const group = new THREE.Group();
+  group.name = 'axisGroup';
 
-  makeArrow(scene, new THREE.Vector3(...xAxis), 0xff3333, AXIS_LEN, ARROW_LEN, ARROW_RADIUS);
-  makeArrow(scene, new THREE.Vector3(...yAxis), 0x33ff33, AXIS_LEN, ARROW_LEN, ARROW_RADIUS);
-  makeArrow(scene, new THREE.Vector3(...zAxis), 0x3366ff, AXIS_LEN, ARROW_LEN, ARROW_RADIUS);
+  group.add(makeAxisline(new THREE.Vector3(...xAxis), 0xff3333, AXIS_LEN, AXIS_RADIUS));
+  group.add(makeAxisline(new THREE.Vector3(...yAxis), 0x33ff33, AXIS_LEN, AXIS_RADIUS));
+  group.add(makeAxisline(new THREE.Vector3(...zAxis), 0x3366ff, AXIS_LEN, AXIS_RADIUS));
+
+  group.add(makeArrow(new THREE.Vector3(...xAxis), 0xff3333, AXIS_LEN, ARROW_LEN, ARROW_RADIUS));
+  group.add(makeArrow(new THREE.Vector3(...yAxis), 0x33ff33, AXIS_LEN, ARROW_LEN, ARROW_RADIUS));
+  group.add(makeArrow(new THREE.Vector3(...zAxis), 0x3366ff, AXIS_LEN, ARROW_LEN, ARROW_RADIUS));
 
   // scene.add(makeLabel(xLabel, new THREE.Vector3(...xrAxis), 'label axis'));
   // scene.add(makeLabel(yLabel, new THREE.Vector3(...yrAxis), 'label axis'));
   // scene.add(makeLabel(zLabel, new THREE.Vector3(...zrAxis), 'label axis'));
+
+  scene.add(group);
+  return group;
 }
 
 // ---- 3. 灯光 ----
@@ -123,9 +129,9 @@ function createViewEnvironment(frustum, aspect, renderer, labelRenderer) {
   camera.position.set(8, 8, 12);
   camera.lookAt(0, 0, 0);
 
-  makeAxis(scene, ['X', 'Y', 'Z'], 6.5);
+  const axisGroup = makeAxis(scene, ['X', 'Y', 'Z'], 6.5);
 
-  return { scene, camera, renderer, labelRenderer, domElement: renderer.domElement };
+  return { scene, camera, renderer, labelRenderer, domElement: renderer.domElement, axisGroup };
 }
 
 // ---- 4. 中键聚焦 · 平滑动画 管理 ----
@@ -140,6 +146,7 @@ const mouseNDC = new THREE.Vector2();
  * @returns {Function} updateFocusAnimation - 每帧需要调用的更新函数
  */
 function initFocusControls(view, getIsRotating) {
+  /*
   const { renderer, camera, controls } = view;
 
   let animating = false;
@@ -194,6 +201,8 @@ function initFocusControls(view, getIsRotating) {
     controls.update();
     if (k >= 1) animating = false;
   };
+  */
+  return function updateFocusAnimation() { };
 }
 
 // ---- 5. 窗口自适应 ----

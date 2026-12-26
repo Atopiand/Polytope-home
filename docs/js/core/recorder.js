@@ -48,10 +48,10 @@ function initRecordingRotation(cameraC, controlsC) {
  */
 function updateRotation(cameraC, controlsC) {
   if (!isRotating) {
-    cameraC.up.set(0, 1, 0);
+    cameraC.up.set(1, 0, 0);
     controlsC.enableZoom = true;
     controlsC.enableRotate = true;
-    controlsC.enablePan = true;
+    controlsC.enablePan = false;   // 保持禁用平移
     controlsC.enabled = true;
     return;
   }
@@ -156,7 +156,7 @@ function updateHint() {
     }
   } else {
     if (hintEl.dataset.state !== 'idle') {
-      hintEl.innerHTML = '推荐使用 Chrome 浏览器 · <b>左键拖</b> 旋转 · <b>滚轮</b> 缩放 · <b>右键拖</b> 平移 · <b>中键单击</b> 移至中心';
+      hintEl.innerHTML = '<b>左键拖动 </b> 旋转 | <b>滚轮 </b> 缩放';
       hintEl.classList.remove('recording');
       hintEl.dataset.state = 'idle';
     }

@@ -8,19 +8,6 @@ import { RED, GREEN, RESET } from '../../data/constants.js';
 import { VectorX, isVector, EPS } from '../linear/vectorX.js';
 import { MatrixX, isMatrix } from '../linear/matrixX.js';
 
-export const dimensionSymbols = 'vefctpxzy';
-export const dimensionElements = {
-  'v': 'vertex',
-  'e': 'edge',
-  'f': 'face',
-  'c': 'cell',
-  't': 'teron',
-  'p': 'peton',
-  'x': 'exon',
-  'z': 'zetton',
-  'y': 'yetton'
-};
-
 /**
  * 三角函数值 浮点 (Float) 误差钳制 (Clamp)
  * 

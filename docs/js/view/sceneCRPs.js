@@ -14,8 +14,8 @@ function makeNewScene(schlafli, rings, target) {
     {
       colormode: 0,
       colours: BLUE_1,
-      showEdges: 1,
-      showVertices: 0,
+      showEdges: true,
+      showVertices: false,
       name: 'bluePerfect',
     },
     target

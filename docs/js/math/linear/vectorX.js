@@ -143,11 +143,4 @@ function isVector(data) {
   return data && data.isVectorX;
 }
 
-/**
- * 获取向量的维度 (2~10)
- */
-function getVectorDimension(v) {
-  return isVector(v) ? v.n : 0;
-}
-
-export { VectorX, isVector, getVectorDimension };
+export { VectorX, isVector };

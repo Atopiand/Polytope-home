@@ -112,11 +112,22 @@ function showOnly(viewKey) {
   const cur = viewMap[viewKey];
   const curGroup = cur ? cur.groupKey : null;
 
+  // 1. 组间切换: 切 renderer / labelRenderer canvas 的 display
   for (const [g, r] of Object.entries(groupRenderers)) {
     r.domElement.style.display = (g === curGroup) ? '' : 'none';
   }
   for (const [g, l] of Object.entries(groupLabelRenderers)) {
     l.domElement.style.display = (g === curGroup) ? '' : 'none';
+  }
+
+  // 2. 组内子场景切换: 切 shapeGroup 的 visible (轴/相机/控制器不动)
+  if (curGroup) {
+    for (const viewId in viewMap) {
+      const v = viewMap[viewId];
+      if (v.groupKey === curGroup) {
+        v.shapeGroup.visible = (viewId === viewKey);
+      }
+    }
   }
 }
 
@@ -131,8 +142,23 @@ function setMode(viewKey) {
     return;
   }
 
-  // 1. 离开当前视图: 停建造循环、禁用当前视图的 controls
   const prev = viewMap[currentMode];
+  const next = viewMap[viewKey];
+
+  // 同一 group 内切换: controls / scene / camera 共享, 不禁用/启用, 视角保持
+  if (prev && next && prev.groupKey === next.groupKey) {
+    if (currentMode === '120cells/C') {
+      stopAct();
+    }
+    // 切换 shapeGroup 可见性
+    showOnly(viewKey);
+    currentMode = viewKey;
+    updateNavActive();
+    return;
+  }
+
+  // 跨 group 切换
+  // 1. 离开当前视图: 停建造循环、禁用当前视图的 controls
   if (prev) {
     if (currentMode === '120cells/C') {
       stopAct();
@@ -160,7 +186,6 @@ function setMode(viewKey) {
   placeholder.style.display = 'none';
   showOnly(viewKey);
 
-  const next = viewMap[viewKey];
   if (next) {
     next.controls.update();
     if (viewKey !== '120cells/C' || !getIsRotating()) {
@@ -252,6 +277,11 @@ function animate() {
   }
 
   updateHint();
+
+  // 坐标轴不参与缩放: 反向缩放抵消 camera.zoom
+  if (view.axisGroup) {
+    view.axisGroup.scale.setScalar(1 / camera.zoom);
+  }
 
   renderer.render(scene, camera);
   label.render(scene, camera);
